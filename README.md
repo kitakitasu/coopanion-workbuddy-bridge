@@ -54,14 +54,6 @@ Coo 并不是扫描任意插件目录，而是从 `data/extensions/package.json`
 > Windows 上 Coo 的用户扩展目录通常是：
 > `%LOCALAPPDATA%\Programs\Coopanion\data\extensions`
 
-### 方式三：npm 包
-
-如果本包已发布到 npm，且你的 Coo 版本支持从 npm 安装 World 扩展，可直接安装：
-
-```bash
-npm install cortico-world-workbuddy-bridge
-```
-
 ## 首次使用
 
 1. 打开 World 配置页，先设置 **`defaultWorkspace`** 和 **`allowedWorkspaces`**。否则工具会拒绝指派任务。
