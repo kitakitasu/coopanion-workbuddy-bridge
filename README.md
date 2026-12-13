@@ -31,15 +31,13 @@ A Cortico `api 6` World extension for Coopanion: assign tasks to the WorkBuddy C
 ### 方式一：从 GitHub 源码安装（推荐给社区用户）
 
 ```bash
-git clone https://github.com/<your-name>/cortico-world-workbuddy-bridge.git
-cd cortico-world-workbuddy-bridge
+git clone https://github.com/kitakitasu/coopanion-workbuddy-bridge.git
+cd coopanion-workbuddy-bridge
 npm install
 npm run build
 ```
 
 然后在 Coopanion 的 **World 扩展管理页**选择「本地目录安装」，指向仓库根目录，重启 Coopanion。
-
-> 把 `<your-name>` 换成你自己的 GitHub 用户名。
 
 ### 方式二：手动注册为本地 link 扩展
 

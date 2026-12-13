@@ -61,12 +61,12 @@
   },
   "keywords": ["cortico-world", "cortico", "coopanion", "workbuddy", "desktop-pet", "bridge"],
   "author": "Coo community contributors",
-  "homepage": "https://github.com/<your-name>/cortico-world-workbuddy-bridge#readme",
+  "homepage": "https://github.com/kitakitasu/coopanion-workbuddy-bridge#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/<your-name>/cortico-world-workbuddy-bridge.git"
+    "url": "https://github.com/kitakitasu/coopanion-workbuddy-bridge.git"
   },
   "bugs": {
-    "url": "https://github.com/<your-name>/cortico-world-workbuddy-bridge/issues"
+    "url": "https://github.com/kitakitasu/coopanion-workbuddy-bridge/issues"
   }
 }
