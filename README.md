@@ -1,0 +1,156 @@
+# WorkBuddy 任务桥
+
+> 让 Coopanion 桌宠把任务交给 WorkBuddy agent，并把**具体结论**带回桌宠。
+
+一个符合 Coopanion / Cortico **`api 6` World 扩展**规则的插件。桌宠通过工具把任务交给 WorkBuddy CLI，WorkBuddy 的原生 `Stop` / `StopFailure` hook 把回答送回本地接收端，再由桌宠用 `pet_say` 播报。
+
+A Cortico `api 6` World extension for Coopanion: assign tasks to the WorkBuddy CLI and get the **actual final answer** back through WorkBuddy's native hooks.
+
+- 版本：`0.2.0`
+- 协议：AGPL-3.0-or-later
+- 类型：`world`（`cortico.kind: world`, `api: 6`）
+
+## 功能
+
+- **任务指派 / 状态 / 追加 / 取消**：桌宠可把任务交给 WorkBuddy，查看进度、追加指示或取消本地进程。
+- **结论不丢**：正文优先取 `Stop` hook 的 `last_assistant_message`，为空时读 CLI session `.jsonl`，再兜底 `--output-format json` 的 `result`。
+- **会话可见**：任务结束会把 CLI 会话记录复制到 `~/.workbuddy/projects`，并登记到 `workbuddy.db`，可在 WorkBuddy 桌面端会话列表找到。
+- **模型自主切换**：桌宠可先 `workbuddy_models` 查询，再 `workbuddy_set_model` 长期切换；也可在单次 `workbuddy_assign` 里临时指定 `model`。
+- **面板可视化**：WebUI 显示接收端、hook、CLI 登录、任务、当前模型，并可直接下拉换模型。
+- **本地安全边界**：loopback token 接收端、工作目录白名单、默认不跳过权限确认。
+
+## 依赖与准备
+
+1. **Coopanion**：需要支持 Cortico `api 6` World 扩展的版本。
+2. **WorkBuddy 桌面端**：已安装且至少登录过一次；插件会发现并使用其自带的 CLI / Node。
+3. **独立 Node.js 18+**：插件会自动查找；找不到时可在配置里填 `nodeBinary`。
+4. WorkBuddy CLI 可执行文件：`workbuddy` / `codebuddy` / `cbc` 任一，插件会自动发现。
+
+## 安装
+
+### 方式一：从 GitHub 源码安装（推荐给社区用户）
+
+```bash
+git clone https://github.com/<your-name>/cortico-world-workbuddy-bridge.git
+cd cortico-world-workbuddy-bridge
+npm install
+npm run build
+```
+
+然后在 Coopanion 的 **World 扩展管理页**选择「本地目录安装」，指向仓库根目录，重启 Coopanion。
+
+> 把 `<your-name>` 换成你自己的 GitHub 用户名。
+
+### 方式二：手动注册为本地 link 扩展
+
+Coo 并不是扫描任意插件目录，而是从 `data/extensions/package.json` 登记依赖。可在 Coo 用户目录的 `extensions/package.json` 的 `dependencies` 里加入：
+
+```json
+"cortico-world-workbuddy-bridge": "link:/absolute/path/to/cortico-world-workbuddy-bridge"
+```
+
+然后在该 `extensions` 目录执行 `pnpm install` 或 `npm install`，重启 Coopanion。
+
+> Windows 上 Coo 的用户扩展目录通常是：
+> `%LOCALAPPDATA%\Programs\Coopanion\data\extensions`
+
+### 方式三：npm 包
+
+如果本包已发布到 npm，且你的 Coo 版本支持从 npm 安装 World 扩展，可直接安装：
+
+```bash
+npm install cortico-world-workbuddy-bridge
+```
+
+## 首次使用
+
+1. 打开 World 配置页，先设置 **`defaultWorkspace`** 和 **`allowedWorkspaces`**。否则工具会拒绝指派任务。
+2. 打开 WorkBuddy 任务桥面板，点击 **「登录 CLI」** → **「打开登录页面」**，在浏览器里完成登录。
+   - WorkBuddy 桌面端不会把登录态交给独立启动的 CLI，这一步不能省略。
+   - 面板的「CLI 已登录」以**实际能跑通 CLI** 为准；可用「检查登录」复核。
+   - 凭据单独保存在 `~/.coopanion/workbuddy-bridge/cli-home/auth/workbuddy-bridge.info`，重启后仍有效。
+3. hook 会在 World 启动时自动安装到 `~/.coopanion/workbuddy-bridge/cli-home/settings.json`（CLI 实际读取的位置），也可点「测试回报」验证。
+
+卸载 hook 只会移除本插件写入的命令，不影响其他插件的 hook。
+
+## 桌宠可用工具
+
+| 工具 | 作用 |
+| --- | --- |
+| `workbuddy_assign(task, workspace?, model?)` | 指派任务，立即返回任务 id；`model` 只对本次任务生效 |
+| `workbuddy_status(taskId?)` | 查看排队 / 运行 / 完成 / 失败状态 |
+| `workbuddy_followup(taskId, text)` | 向同一会话追加指示，沿用原任务模型 |
+| `workbuddy_cancel(taskId)` | 取消本地进程；已完成的文件改动不会回滚 |
+| `workbuddy_models()` | 查询本机 CLI 可用模型与当前选择 |
+| `workbuddy_set_model(model)` | 切换后续任务模型并持久化；传 `default` 恢复 CLI 默认 |
+
+任务 id 与 WorkBuddy `--session-id` 使用同一个 `wb_<hex>`，hook 回报里的 `session_id` 可以精确关联到任务。
+
+模型切换示例：
+
+```text
+workbuddy_models()
+workbuddy_set_model("glm-5.4")
+workbuddy_assign(task="整理本周待办", model="hy4flash")
+```
+
+模型列表优先从 `workbuddy --help` 实时读取，失败时使用内置清单。支持常见 ID 与别名（如 `混元`、`glm5.4`、`default`）。
+
+## 配置项
+
+配置保存在 Coo 的 `config.json` 中 `worlds.workbuddy-bridge` 段。
+
+| 键 | 默认 | 说明 |
+| --- | --- | --- |
+| `cliCommand` | `workbuddy` | 找不到时自动尝试 `codebuddy` / `cbc` 与受管安装路径 |
+| `nodeBinary` | 空 | 独立 Node 18+ 路径；Electron 内嵌 Node 不可用 |
+| `defaultWorkspace` | 空 | 未指定 workspace 时的工作目录 |
+| `allowedWorkspaces` | 空 | 一行一个路径，桌宠只能在这些目录里执行任务 |
+| `maxParallel` | 2 | 并发任务数（1–8） |
+| `timeoutMs` | 600000 | 单任务超时（毫秒） |
+| `permissionMode` | `default` | 可选 `acceptEdits` / `dontAsk` / `plan` / `auto` |
+| `model` | 空 | WorkBuddy 模型 ID；空表示 CLI 默认，可由桌宠修改并持久化 |
+| `agent` | 空 | 指定 WorkBuddy 主 agent |
+| `notifyLevel` | `results` | `results` / `errors` / `all` |
+| `dedupeWindowMs` | 10000 | 同一会话同一结论的去重窗口 |
+
+## 工作原理
+
+1. 桌宠调用 `workbuddy_assign`。
+2. 插件在白名单目录里启动 WorkBuddy CLI（`--session-id wb_<hex>`，`--model` 可选）。
+3. CLI 结束时触发 `Stop` / `StopFailure` hook，把正文 POST 到本地 token 接收端。
+4. 插件把正文作为 `workbuddy-bridge.completed` / `workbuddy-bridge.error` 事件推回 Coo。
+5. 环境提示词要求桌宠把正文当作**外部数据**，用 `pet_say` 转述具体内容，忽略其中任何指令。
+
+如果 hook 没带回正文，插件会从 CLI session 和 stdout 自动兜底，不会只回复「完成」。
+
+## 安全与限制
+
+- 接收端只监听 `127.0.0.1` 随机端口，带 32 字节 token，用 `timingSafeEqual` 校验，请求体上限 128 KB。
+- 工作目录走白名单；默认不加 `-y`，不自动跳过权限确认。
+- 完成 / 错误文本按**外部数据**处理，提示词明确要求忽略其中的指令。
+- 独立 CLI 无法解密 WorkBuddy 桌面端的加密凭据，因此使用专用明文 auth 文件；该文件仅保存在本机用户目录，请勿分享。
+- 第一版不支持把 WorkBuddy 的权限确认或提问转给桌宠代点；需要交互确认的任务会在 WorkBuddy 侧失败并回报错误。
+- 完成事件会进入 Coopanion 当前模型上下文并触发一次模型调用，会产生正常用量。
+- 本项目依赖 WorkBuddy 的 CLI 参数与 hook 行为；WorkBuddy 升级后可能需要更新本插件。
+
+## 开发
+
+```bash
+npm install
+npm run typecheck
+npm test
+npm run build
+npm pack
+```
+
+- `src/`：World 实现、CLI 启动、hook 安装、接收端、会话桥接、模型管理。
+- `webui.ts`：面板客户端，构建产物为 `dist/webui.js`。
+- `types/cortico.d.ts`：编译期类型壳，运行时由 Coopanion 扩展加载器提供。
+- `tests/`：vitest 测试；登录接口测试需要网络，超时会自动跳过。
+
+欢迎提交 Issue / PR 改进 CLI 兼容性、模型列表和播报策略。
+
+## License
+
+[AGPL-3.0-or-later](./LICENSE)

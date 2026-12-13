@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.2.0
+
+- 新增 `workbuddy_models` / `workbuddy_set_model`，桌宠可查询并自主切换 WorkBuddy 任务模型，选择会写回 Coo 配置并跨重启保留。
+- `workbuddy_assign` 增加可选 `model` 参数，可为单次任务临时指定模型；追加指示沿用原任务模型。
+- WebUI 面板显示当前模型，并可直接下拉切换；环境提示词加入当前模型变量。
+
+## 0.1.0
+
+- 首个版本：World 工具 `workbuddy_assign` / `workbuddy_status` / `workbuddy_followup` / `workbuddy_cancel`。
+- WorkBuddy 原生 `Stop` / `StopFailure` hook 安装、测试与卸载；独立 Node 运行时发现。
+- 本地 token 接收端，按 `session_id` 关联任务并去重；完成 / 错误事件回到桌宠。
+- WebUI 面板显示接收端、hook 与任务状态。

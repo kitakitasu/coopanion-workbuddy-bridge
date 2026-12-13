@@ -1,0 +1,22 @@
+# dependencies
+node_modules/
+
+# build / package artifacts
+*.tgz
+coverage/
+.nyc_output/
+
+# local tooling
+.npm-cache/
+.vite/
+.turbo/
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# logs
+*.log
+npm-debug.log*

@@ -1,0 +1,72 @@
+{
+  "name": "cortico-world-workbuddy-bridge",
+  "version": "0.2.0",
+  "type": "module",
+  "description": "让 Coopanion 桌宠通过 WorkBuddy CLI 指派任务，并用 WorkBuddy 原生 hook 把结果送回桌宠。",
+  "license": "AGPL-3.0-or-later",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "cortico": {
+    "kind": "world",
+    "api": 6,
+    "id": "workbuddy-bridge",
+    "displayName": "WorkBuddy 任务桥",
+    "describe": "describe.json",
+    "icon": "icon.svg",
+    "webUiClient": "dist/webui.js",
+    "tags": ["apps"],
+    "locales": {
+      "zh": {
+        "displayName": "WorkBuddy 任务桥",
+        "description": "把桌宠的话变成 WorkBuddy 任务，用 WorkBuddy 原生 hook 把完成结论送回桌宠。需要在面板安装 hook。"
+      },
+      "en": {
+        "displayName": "WorkBuddy task bridge",
+        "description": "Turn the pet's words into WorkBuddy tasks and bring the final report back with WorkBuddy's native hooks. Install the hook from the panel first."
+      }
+    }
+  },
+  "files": [
+    "src",
+    "types",
+    "dist",
+    "assets",
+    "hook.mjs",
+    "hook-runtime.ts",
+    "coopanion-workbuddy-launch.sh",
+    "coopanion-workbuddy-launch.ps1",
+    "ENV_PROMPT.md",
+    "describe.json",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": ["cortico-world", "cortico", "coopanion", "workbuddy", "desktop-pet", "bridge"],
+  "author": "Coo community contributors",
+  "homepage": "https://github.com/<your-name>/cortico-world-workbuddy-bridge#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/<your-name>/cortico-world-workbuddy-bridge.git"
+  },
+  "bugs": {
+    "url": "https://github.com/<your-name>/cortico-world-workbuddy-bridge/issues"
+  }
+}
