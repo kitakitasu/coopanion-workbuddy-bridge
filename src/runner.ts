@@ -87,6 +87,42 @@ export class TaskRunner {
     return formatTasks(records);
   }
 
+  hasTask(taskId: string): boolean {
+    return !!this.options.registry.get(taskId);
+  }
+
+  /**
+   * Queue a follow-up into a session this bridge did NOT create (e.g. a session the
+   * human opened in the WorkBuddy desktop). The caller must have validated the session
+   * and imported its transcript into CLI_HOME first. A fresh task id is minted for
+   * callback matching while sessionId stays the external id used by --resume.
+   */
+  followupExternal(
+    sessionId: string,
+    text: string,
+    workspace: string,
+    model: string,
+    permissionMode: string,
+  ): string {
+    const id = typeof sessionId === 'string' ? sessionId.trim() : '';
+    const body = typeof text === 'string' ? text.trim() : '';
+    const place = typeof workspace === 'string' ? workspace.trim() : '';
+    if (!id) return '续接失败：缺少会话 ID。';
+    if (!body) return '追加内容为空。';
+    if (!place) return `续接失败：会话 ${id} 没有工作目录。`;
+    const busy = this.options.registry.list(this.options.registry.list().length)
+      .some((record) => record.sessionId === id && (record.status === 'queued' || record.status === 'running'));
+    if (busy) return `会话 ${id} 正在运行任务，请等它结束后再追加。`;
+    const taskId = `${TASK_PREFIX}${randomBytes(8).toString('hex')}`;
+    this.options.registry.create(taskId, id, body, place, model, permissionMode);
+    this.queue.push({
+      id: taskId, sessionId: id, text: body, workspace: place,
+      model, permissionMode, followup: true,
+    });
+    this.pump();
+    return `已把追加指示排入会话 ${id}（任务 ${taskId}），目录 ${place}。CLI 会在原会话里继续，完成后自动收到通知。`;
+  }
+
   followup(taskId: string, text: string): string {
     const record = this.options.registry.get(taskId);
     if (!record) return `找不到任务 ${taskId}。`;

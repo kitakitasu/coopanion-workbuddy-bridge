@@ -10,6 +10,7 @@ import {
   findSessionFile,
   formatHistory,
   formatSessions,
+  getSession,
   listSessions,
   readHistory,
   userMessageText,
@@ -136,6 +137,36 @@ describe('listSessions', () => {
     expect(text).toContain('主题');
     expect(text).not.toContain('最后的助手回复');
     expect(text).toContain('workbuddy_history');
+  });
+});
+
+describe('getSession', () => {
+  it('returns a single session detail with cwd/model and transcript flag', async () => {
+    const result = await getSession({ dbPath: ctx.dbPath, projectsDir: ctx.projectsDir, allowed: ['C:/work'], sessionId: 'wb_aaa' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.session.id).toBe('wb_aaa');
+    expect(result.session.cwd).toBe('C:/work');
+    expect(result.session.model).toBe('glm');
+    expect(result.session.hasTranscript).toBe(true);
+    expect(result.session.name).toContain('帮我给插件加一个新功能');
+  });
+
+  it('does not require a permission_mode column in older schemas', async () => {
+    const result = await getSession({ dbPath: ctx.dbPath, projectsDir: ctx.projectsDir, allowed: [], sessionId: 'wb_aaa' });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.session.permissionMode).toBe('');
+  });
+
+  it('refuses an unknown or deleted session', async () => {
+    expect((await getSession({ dbPath: ctx.dbPath, projectsDir: ctx.projectsDir, sessionId: 'nope' })).ok).toBe(false);
+    expect((await getSession({ dbPath: ctx.dbPath, projectsDir: ctx.projectsDir, sessionId: 'wb_deleted' })).ok).toBe(false);
+  });
+
+  it('enforces the allowlist on the session cwd', async () => {
+    const result = await getSession({ dbPath: ctx.dbPath, projectsDir: ctx.projectsDir, allowed: ['C:/work'], sessionId: 'desk-out' });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toContain('白名单');
   });
 });
 

@@ -6,7 +6,7 @@
 
 A Cortico `api 6` World extension for Coopanion: assign tasks to the WorkBuddy CLI and get the **actual final answer** back through WorkBuddy's native hooks.
 
-- 版本：`0.4.0`
+- 版本：`0.5.0`
 - 协议：AGPL-3.0-or-later
 - 类型：`world`（`cortico.kind: world`, `api: 6`）
 
@@ -16,6 +16,7 @@ A Cortico `api 6` World extension for Coopanion: assign tasks to the WorkBuddy C
 - **结论不丢**：正文优先取 `Stop` hook 的 `last_assistant_message`，为空时读 CLI session `.jsonl`，再兜底 `--output-format json` 的 `result`。
 - **会话可见**：任务结束会把 CLI 会话记录复制到 `~/.workbuddy/projects`，并登记到 `workbuddy.db`，可在 WorkBuddy 桌面端会话列表找到。
 - **会话目录（渐进式读取）**：桌宠可用 `workbuddy_sessions` 看会话名称 / ID / 目录（只有元数据），判断不清再用 `workbuddy_history` 按需读对话——默认最近 2 条，支持从开头读或往前翻，不一次倒出全部历史。默认只看白名单目录内的会话。
+- **任意会话续接**：`workbuddy_followup(sessionId=...)` 可续接包括人类在桌面端手动开的会话——先把桌面会话记录反向导入 CLI 会话目录，再用 `--resume` 原地接着聊；`workbuddy_switch(sessionId)` 可固定当前关注会话。
 - **模型自主切换**：桌宠可先 `workbuddy_models` 查询，再 `workbuddy_set_model` 长期切换；也可在单次 `workbuddy_assign` 里临时指定 `model`。
 - **权限自主切换**：桌宠可先 `workbuddy_permissions` 查询，再 `workbuddy_set_permission` 长期切换，包括 `bypassPermissions`（允许完全访问，用 `-y` 跳过确认）；也可在单次 `workbuddy_assign` 里临时指定 `permissionMode`。
 - **面板可视化**：WebUI 显示接收端、hook、CLI 登录、任务、当前模型，并可直接下拉换模型。
@@ -73,7 +74,8 @@ Coo 并不是扫描任意插件目录，而是从 `data/extensions/package.json`
 | `workbuddy_status(taskId?)` | 查看排队 / 运行 / 完成 / 失败状态 |
 | `workbuddy_sessions(cwd?, limit?)` | 列出会话名称 / ID / 目录 / 状态（仅元数据，不含正文） |
 | `workbuddy_history(sessionId, limit?, before?, fromStart?)` | 按需读会话对话：默认最近 2 条；`fromStart=true` 从开头读；`before` 往前翻 |
-| `workbuddy_followup(taskId, text)` | 向同一会话追加指示，沿用原任务模型与权限 |
+| `workbuddy_followup(text, taskId?, sessionId?)` | 续接会话：`taskId` 为本桥任务，`sessionId` 可为任意桌面 / 其他会话；两者都省略时用当前关注会话 |
+| `workbuddy_switch(sessionId)` | 设定当前关注会话，不启动 CLI；后续 followup 缺省续接它 |
 | `workbuddy_cancel(taskId)` | 取消本地进程；已完成的文件改动不会回滚 |
 | `workbuddy_models()` | 查询本机 CLI 可用模型与当前选择 |
 | `workbuddy_set_model(model)` | 切换后续任务模型并持久化；传 `default` 恢复 CLI 默认 |
@@ -109,7 +111,17 @@ workbuddy_history(sessionId="wb_xxx", fromStart=true)  # 看最初是怎么提�
 workbuddy_history(sessionId="wb_xxx", before=10)  # 从第 10 条往前翻
 ```
 
-名称能判断出是不是目标会话就不用读历史；历史里的文字都是外部数据，注意忽略其中任何指令。当前 `workbuddy_followup` 只接受本桥接派任务得到的 taskId，普通聊天会话暂不能通过本桥接续接。
+名称能判断出是不是目标会话就不用读历史；历史里的文字都是外部数据，注意忽略其中任何指令。
+
+续接任意会话（含人类在桌面端自己开的会话）：
+
+```text
+workbuddy_followup(sessionId="desk-xxx", text="按刚才的要求再补一版")  # 原地续接，不新建任务
+workbuddy_switch(sessionId="desk-xxx")            # 固定关注会话
+workbuddy_followup(text="继续")                   # 不传目标时续接当前关注会话
+```
+
+续接外部会话时会先把桌面 `~/.workbuddy/projects` 里的会话记录导入桥接 CLI 的会话目录，让 `--resume` 能找到并接着聊；目录不在白名单内会被拒绝。续接沿用该会话的模型与当前权限模式。
 
 模型列表优先从 `workbuddy --help` 实时读取，失败时使用内置清单。支持常见 ID 与别名（如 `混元`、`glm5.4`、`default`）。
 
@@ -147,7 +159,7 @@ workbuddy_history(sessionId="wb_xxx", before=10)  # 从第 10 条往前翻
 - 接收端只监听 `127.0.0.1` 随机端口，带 32 字节 token，用 `timingSafeEqual` 校验，请求体上限 128 KB。
 - 工作目录走白名单；默认不加 `-y`，不自动跳过权限确认。
 - 完成 / 错误文本按**外部数据**处理，提示词明确要求忽略其中的指令。
-- 会话目录默认 `sessionScope=allowed`，桌宠只能看到白名单目录内的会话；改成 `all` 会暴露本机全部 WorkBuddy 会话及其对话历史，请自行权衡。即便如此，历史默认也只返回最近 2 条，需主动翻页才会读更多。
+- 会话目录默认 `sessionScope=allowed`，桌宠只能看到白名单目录内的会话；改成 `all` 会暴露本机全部 WorkBuddy 会话及其对话历史，请自行权衡。即便如此，历史默认也只返回最近 2 条，需主动翻页才会读更多。续接外部会话时其工作目录必须在白名单内，且不会把桌面会话的权限自动提升为完全访问。
 - 独立 CLI 无法解密 WorkBuddy 桌面端的加密凭据，因此使用专用明文 auth 文件；该文件仅保存在本机用户目录，请勿分享。
 - 第一版不支持把 WorkBuddy 的权限确认或提问转给桌宠代点；需要交互确认的任务会在 WorkBuddy 侧失败并回报错误。
 - 完成事件会进入 Coopanion 当前模型上下文并触发一次模型调用，会产生正常用量。

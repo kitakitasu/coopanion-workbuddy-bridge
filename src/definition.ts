@@ -67,14 +67,29 @@ const DESCRIBE: WorldDescribe = {
     },
     {
       name: 'workbuddy_followup',
-      description: 'Send a follow-up message into an existing WorkBuddy session by task id.',
+      description: "Continue an existing WorkBuddy session: pass taskId for a task you assigned, or sessionId for any session from workbuddy_sessions (including one the human opened). Omit both to use the session set by workbuddy_switch. For a sessionId the transcript is imported first so CLI --resume continues it in place.",
       tags: ['speak'],
       parameters: {
         type: 'object',
-        properties: { taskId: { type: 'string' }, text: { type: 'string', maxLength: 20_000 } },
-        required: ['taskId', 'text'],
+        properties: {
+          taskId: { type: 'string', description: 'Task id from workbuddy_assign; takes priority.' },
+          sessionId: { type: 'string', description: 'Session id from workbuddy_sessions.' },
+          text: { type: 'string', maxLength: 20_000 },
+        },
+        required: ['text'],
       },
-      summary: { zh: '向已有 WorkBuddy 任务会话追加指示。', en: 'Add a follow-up to an existing WorkBuddy task.' },
+      summary: { zh: '向 WorkBuddy 会话追加指示（可按任务 ID 或会话 ID）。', en: 'Add a follow-up by task id or session id.' },
+    },
+    {
+      name: 'workbuddy_switch',
+      description: 'Set the WorkBuddy session the pet is focused on, by a session id from workbuddy_sessions. Records focus only, starts no CLI. A later workbuddy_followup with no target continues this session.',
+      tags: ['speak'],
+      parameters: {
+        type: 'object',
+        properties: { sessionId: { type: 'string' } },
+        required: ['sessionId'],
+      },
+      summary: { zh: '切换桌宠当前关注的 WorkBuddy 会话。', en: 'Switch the focused WorkBuddy session.' },
     },
     {
       name: 'workbuddy_cancel',

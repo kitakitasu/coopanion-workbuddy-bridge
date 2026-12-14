@@ -61,17 +61,31 @@
     },
     {
       "name": "workbuddy_followup",
-      "description": "Send a follow-up message into an existing WorkBuddy session by task id. Use it only when the user explicitly adds to a task that is still running or already done. It does not create a second task.",
+      "description": "Continue an existing WorkBuddy session: pass taskId for a task you assigned, or sessionId for any session from workbuddy_sessions (including one the human opened in the desktop app). Omit both to use the session set by workbuddy_switch. For a sessionId the bridge imports that session's transcript first so CLI --resume continues it in place. Use only when the user explicitly adds to that session.",
       "parameters": {
         "type": "object",
         "properties": {
-          "taskId": { "type": "string", "description": "The task id returned by workbuddy_assign." },
+          "taskId": { "type": "string", "description": "A task id returned by workbuddy_assign; takes priority over sessionId." },
+          "sessionId": { "type": "string", "description": "A session id from workbuddy_sessions, to continue a desktop/other session." },
           "text": { "type": "string", "maxLength": 20000, "description": "The follow-up instruction." }
         },
-        "required": ["taskId", "text"]
+        "required": ["text"]
       },
       "tags": ["speak"],
-      "summary": { "zh": "向已有 WorkBuddy 任务会话追加指示。", "en": "Add a follow-up to an existing WorkBuddy task." }
+      "summary": { "zh": "向 WorkBuddy 会话追加指示（任务 ID 或会话 ID）。", "en": "Continue a WorkBuddy session by task id or session id." }
+    },
+    {
+      "name": "workbuddy_switch",
+      "description": "Set which WorkBuddy session the pet is focused on, by a session id from workbuddy_sessions. Records focus only, starts no CLI process. A later workbuddy_followup with no taskId/sessionId continues this session. Use workbuddy_sessions and workbuddy_history first to pick the right id.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "sessionId": { "type": "string", "description": "A session id from workbuddy_sessions." }
+        },
+        "required": ["sessionId"]
+      },
+      "tags": ["speak"],
+      "summary": { "zh": "切换桌宠当前关注的 WorkBuddy 会话。", "en": "Switch the focused WorkBuddy session." }
     },
     {
       "name": "workbuddy_cancel",

@@ -1,7 +1,14 @@
 # 桌宠会话可见性方案
 
-> 状态：仅方案，尚未实现。整理日期 2026-12-14。
+> 状态：第一层（会话目录）、第二层（续接外部会话）已实现于 0.5.0；第三层（TaskRegistry 落盘）未实现。
+> 整理日期 2026-12-14。
 > 目标：让 Coo 桌宠能看到 WorkBuddy 的会话名称、会话 ID、对话历史，并能切到任意会话接着聊。
+
+## 实现进度（0.5.0）
+
+- 第一层：`src/sessionCatalog.ts` 提供 `listSessions` / `readHistory`；工具 `workbuddy_sessions` / `workbuddy_history`；渐进式披露（默认最近 2 条 + `before` / `fromStart`）。
+- 第二层：`src/sessionImport.ts` 的 `importDesktopSession()` 把桌面 `<sessionId>.jsonl` 反向导入 `CLI_HOME/projects/<slug>/`，使 CLI `--resume <sessionId>` 能找到外部会话；`workbuddy_followup` 放宽为 taskId / sessionId / 焦点三种解析；新增 `workbuddy_switch(sessionId)` 设定当前关注会话；续接沿用会话 cwd/model、保持桥接当前权限，完成结果由既有 `linkSession()` 同步回桌面。
+- 尚未实现：`workbuddy_switch` 的"焦点"仅在 World 进程内保存，重启后清空（第三层持久化的一部分）。
 
 ## 一、现状确认（已逐条核实）
 

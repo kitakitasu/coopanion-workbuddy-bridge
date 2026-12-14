@@ -30,6 +30,7 @@ export {
   findSessionFile,
   formatHistory,
   formatSessions,
+  getSession,
   listSessions,
   readHistory,
   userMessageText,
@@ -38,4 +39,5 @@ export {
   MAX_HISTORY_LIMIT,
   MAX_LIST_LIMIT,
 } from './sessionCatalog.ts';
+export { importDesktopSession, type SessionImport, type SessionImportOptions } from './sessionImport.ts';
 export { WORKBUDDY_BRIDGE as default } from './definition.ts';

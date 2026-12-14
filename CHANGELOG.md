@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- 会话续接第二层：`workbuddy_followup` 现在既能按 taskId，也能按任意 `sessionId` 续接（包括人类在桌面端手动开的会话）；`taskId` 查不到时会自动当作 sessionId 处理。
+- 新增 `workbuddy_switch(sessionId)`：设定桌宠当前关注的会话；followup 不传目标时续接它。
+- 续接外部会话前，会把桌面 `~/.workbuddy/projects/<sessionId>.jsonl` 反向导入桥接 CLI 的会话目录，使 `--resume` 能找到并原地续接；续接完成仍同步回桌面。
+- `workbuddy_history` 描述更新：明确任何会话（桥接或桌面）都能续接。环境提示词加入会话切换决策与当前关注会话变量 `{{workbuddy.focus}}`。
+- 续接沿用目标会话的模型、工作目录与当前权限模式；会话目录受白名单范围约束。
+
 ## 0.4.0
 
 - 新增 `workbuddy_sessions` / `workbuddy_history`：桌宠可先看会话元数据（名称 / ID / 目录 / 状态），判断不清再按需读对话，避免一次性倒出全部历史。

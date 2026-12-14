@@ -288,6 +288,83 @@ export async function listSessions(options: CatalogOptions & {
   }
 }
 
+/** Full metadata for one session, used to validate and configure an external-session resume. */
+export interface SessionDetail {
+  id: string;
+  name: string;
+  cwd: string;
+  status: string;
+  model: string;
+  /** Raw desktop permission_mode value (may be a desktop-only id such as fullAccess). */
+  permissionMode: string;
+  updatedAt: number;
+  source: 'bridge' | 'desktop';
+  /** Whether a transcript was found on disk (a session without one cannot be resumed). */
+  hasTranscript: boolean;
+  topic: string;
+}
+
+/**
+ * Look up one session by id. Unlike listSessions() this is not capped by a list limit,
+ * so a pet can resolve a specific id it got from a share/handoff. The cwd allowlist is
+ * still enforced when one is configured.
+ */
+export async function getSession(options: CatalogOptions & {
+  sessionId: string;
+}): Promise<{ ok: true; session: SessionDetail } | CatalogFailure> {
+  const sessionId = options.sessionId.trim();
+  if (!sessionId) return { ok: false, reason: '缺少 sessionId。' };
+  const dbPath = options.dbPath ?? DESKTOP_DB;
+  const projectsDir = options.projectsDir ?? DESKTOP_PROJECTS;
+  const allowed = options.allowed ?? [];
+
+  let db: SyncDb | undefined;
+  try {
+    db = openDb(dbPath);
+    const row = db.prepare(`
+      SELECT id, cwd, title, custom_title, status, model, last_activity_at, updated_at, deleted_at
+      FROM sessions WHERE id = ? AND deleted_at IS NULL
+    `).get(sessionId) as DbSession | undefined;
+    let permissionMode = '';
+    try {
+      const extra = db.prepare('SELECT permission_mode FROM sessions WHERE id = ?')
+        .get(sessionId) as { permission_mode?: string | null } | undefined;
+      permissionMode = String(extra?.permission_mode ?? '');
+    } catch { /* older desktop schema has no permission_mode column */ }
+    db.close();
+    db = undefined;
+
+    if (!row || typeof row.id !== 'string') {
+      return { ok: false, reason: `找不到会话 ${sessionId}，或它已被删除。` };
+    }
+    const cwd = String(row.cwd ?? '');
+    if (allowed.length > 0 && cwd && !isAllowed(cwd, allowed)) {
+      return { ok: false, reason: `会话 ${sessionId} 的目录 ${cwd} 不在白名单中，拒绝续接。` };
+    }
+    const file = await findSessionFile(sessionId, projectsDir);
+    const topic = file ? await peekFirstUser(file) : '';
+    const fallback = cleanTitle(row.custom_title) || cleanTitle(row.title);
+    return {
+      ok: true,
+      session: {
+        id: sessionId,
+        name: topic || fallback || '(无标题会话)',
+        cwd,
+        status: String(row.status ?? ''),
+        model: String(row.model ?? ''),
+        permissionMode,
+        updatedAt: Number(row.last_activity_at ?? row.updated_at ?? 0),
+        source: sessionId.startsWith('wb_') ? 'bridge' : 'desktop',
+        hasTranscript: !!file,
+        topic,
+      },
+    };
+  } catch (error) {
+    try { db?.close(); } catch { /* ignore */ }
+    return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 export async function readHistory(options: CatalogOptions & {
   sessionId: string;
   limit?: number;
