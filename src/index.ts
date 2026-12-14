@@ -18,4 +18,11 @@ export { HookManager, hookMatchesRunner, mergeHookEntries } from './hooks.ts';
 export { parseReport, reportFingerprint, startReceiver, type HookReport, type Receiver } from './receiver.ts';
 export { buildTaskArgs, resolveNode, resolveWorkbuddy } from './cli.ts';
 export { discoverModels, formatModels, KNOWN_MODELS, resolveModelInput } from './models.ts';
+export {
+  formatPermissions,
+  isValidPermission,
+  PERMISSION_CHOICES,
+  permissionLabel,
+  resolvePermissionInput,
+} from './permissions.ts';
 export { WORKBUDDY_BRIDGE as default } from './definition.ts';

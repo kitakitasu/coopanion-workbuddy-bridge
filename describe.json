@@ -2,13 +2,14 @@
   "tools": [
     {
       "name": "workbuddy_assign",
-      "description": "Assign one concrete task to a WorkBuddy agent. WorkBuddy runs it headlessly in an allowed workspace; a completion or error event arrives later. Call it once per user request, then wait for that event instead of re-sending the task. The tool returns a task id for workbuddy_status and workbuddy_followup. Optional model applies to this task only. Do not use it to narrate what you are doing.",
+      "description": "Assign one concrete task to a WorkBuddy agent. WorkBuddy runs it headlessly in an allowed workspace; a completion or error event arrives later. Call it once per user request, then wait for that event instead of re-sending the task. The tool returns a task id for workbuddy_status and workbuddy_followup. Optional model and permissionMode apply to this task only. Do not use it to narrate what you are doing.",
       "parameters": {
         "type": "object",
         "properties": {
           "task": { "type": "string", "maxLength": 20000, "description": "The task in the user's own words, with enough context to act without reading the pet's mind." },
           "workspace": { "type": "string", "description": "Optional workspace path; must be in the configured allowlist." },
-          "model": { "type": "string", "description": "Optional model id for this task only; omit to use the persistent selection." }
+          "model": { "type": "string", "description": "Optional model id for this task only; omit to use the persistent selection." },
+          "permissionMode": { "type": "string", "description": "Optional permission mode for this task only, e.g. default, acceptEdits, bypassPermissions. Use workbuddy_permissions to list modes." }
         },
         "required": ["task"]
       },
@@ -72,6 +73,24 @@
       },
       "tags": ["speak"],
       "summary": { "zh": "切换 WorkBuddy 任务使用的模型。", "en": "Switch the model used by WorkBuddy tasks." }
+    },
+    {
+      "name": "workbuddy_permissions",
+      "description": "List the WorkBuddy permission modes the bridge can use and show which one is currently selected. Includes bypassPermissions (full access), which skips permission prompts. Call it before workbuddy_set_permission if unsure of the mode id.",
+      "parameters": { "type": "object", "properties": {}, "required": [] },
+      "tags": ["speak"],
+      "summary": { "zh": "查看 WorkBuddy 权限模式与当前选择。", "en": "List available WorkBuddy permission modes and the current one." }
+    },
+    {
+      "name": "workbuddy_set_permission",
+      "description": "Switch the WorkBuddy permission mode used for future tasks. Pass a mode id from workbuddy_permissions (e.g. bypassPermissions for full access), or 'default' to restore normal permissions. The choice persists across restarts; a single workbuddy_assign can still override it.",
+      "parameters": {
+        "type": "object",
+        "properties": { "mode": { "type": "string", "description": "A mode id such as acceptEdits or bypassPermissions, or 'default' to restore normal permissions." } },
+        "required": ["mode"]
+      },
+      "tags": ["speak"],
+      "summary": { "zh": "切换 WorkBuddy 任务的权限模式。", "en": "Switch the permission mode used by WorkBuddy tasks." }
     }
   ],
   "events": [

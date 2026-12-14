@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- 新增 `workbuddy_permissions` / `workbuddy_set_permission`，桌宠可查询并自主切换 WorkBuddy 任务权限，选择写回 Coo 配置并跨重启保留。
+- 权限模式新增 `bypassPermissions`（允许完全访问）：无头任务改用 `-y` 跳过权限确认；其余模式仍走 `--permission-mode`。
+- `workbuddy_assign` 增加可选 `permissionMode` 参数，可为单次任务临时指定权限；追加指示沿用原任务权限。
+- WebUI 面板显示当前权限并可直接下拉切换；环境提示词加入当前权限变量。
+
 ## 0.2.0
 
 - 新增 `workbuddy_models` / `workbuddy_set_model`，桌宠可查询并自主切换 WorkBuddy 任务模型，选择会写回 Coo 配置并跨重启保留。

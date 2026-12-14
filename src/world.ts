@@ -13,6 +13,13 @@ import { HookManager, type HookStatus } from './hooks.ts';
 import { bridgeText } from './i18n/index.ts';
 import { CliLoginManager, openLoginUrl } from './login.ts';
 import { discoverModels, formatModels, KNOWN_MODELS, resolveModelInput } from './models.ts';
+import {
+  formatPermissions,
+  isValidPermission,
+  PERMISSION_CHOICES,
+  permissionLabel,
+  resolvePermissionInput,
+} from './permissions.ts';
 import { startReceiver, type HookReport, type Receiver } from './receiver.ts';
 import { TaskRunner } from './runner.ts';
 import { DESKTOP_PROJECTS, linkSession } from './sessions.ts';
@@ -68,6 +75,19 @@ export class WorkbuddyWorld implements World {
     }
   }
 
+  /** Switch the permission mode used by subsequently queued tasks and write it back to Coo config. */
+  private choosePermission(mode: string): void {
+    const normalized = mode || 'default';
+    this.cfg.permissionMode = normalized as typeof this.cfg.permissionMode;
+    if (this.options.cfg) this.options.cfg.permissionMode = normalized as typeof this.options.cfg.permissionMode;
+    this.runner?.setPermission(normalized);
+    try {
+      this.options.persist?.({ permissionMode: normalized as typeof this.cfg.permissionMode });
+    } catch (error) {
+      this.host?.log.warn(`WorkBuddy permission persistence failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
   async start(host: WorldHost): Promise<void> {
     this.host = host;
     this.hooks = new HookManager({ cfg: this.options.cfg });
@@ -112,6 +132,7 @@ export class WorkbuddyWorld implements World {
           'Assign one concrete task to a WorkBuddy agent. WorkBuddy runs it headlessly in an allowed workspace; a completion or error event arrives later.',
           'Call it once per user request, then wait for that event instead of re-sending the task. The tool returns a task id for workbuddy_status and workbuddy_followup.',
           'Optional model applies to this task only; omit it to use the persistent selection. Call workbuddy_models to see valid model ids.',
+          'Optional permissionMode applies to this task only; omit it to use the persistent selection. Call workbuddy_permissions to see valid modes. Use bypassPermissions only when the user asks for full access.',
           'Do not use it to narrate what you are doing.',
         ].join(' '),
         tags: ['speak'],
@@ -121,6 +142,7 @@ export class WorkbuddyWorld implements World {
             task: { type: 'string', maxLength: 20_000, description: "The task in the user's own words, with enough context to act without reading the pet's mind." },
             workspace: { type: 'string', description: 'Optional workspace path; must be in the configured allowlist.' },
             model: { type: 'string', description: 'Optional model id for this task only. Use workbuddy_models to list ids.' },
+            permissionMode: { type: 'string', description: 'Optional permission mode for this task only, e.g. default, acceptEdits, bypassPermissions. Use workbuddy_permissions to list modes.' },
           },
           required: ['task'],
         },
@@ -132,14 +154,23 @@ export class WorkbuddyWorld implements World {
             model = choice.model;
             if (!choice.known) return `指派失败：模型 ${model} 不在当前可用列表里；先调用 workbuddy_models 查看可用 ID。`;
           }
+          let permissionMode: string | undefined;
+          if (args.permissionMode !== undefined && args.permissionMode !== null && String(args.permissionMode).trim()) {
+            const choice = resolvePermissionInput(args.permissionMode);
+            if (!choice.ok) return `指派失败：${choice.reason}`;
+            if (!isValidPermission(choice.mode)) return `指派失败：未知权限模式 ${JSON.stringify(args.permissionMode)}；先调用 workbuddy_permissions 查看可选模式。`;
+            permissionMode = choice.mode;
+          }
           const result = this.runner?.assign(
             typeof args.task === 'string' ? args.task : '',
             typeof args.workspace === 'string' ? args.workspace : undefined,
             model,
+            permissionMode,
           ) ?? { ok: false as const, reason: '桥接尚未启动。' };
           if (!result.ok) return `指派失败：${result.reason}`;
           const using = result.model || 'WorkBuddy 默认模型';
-          return `已把任务交给 WorkBuddy：任务 ${result.id}，会话 ${result.session}，目录 ${result.workspace}，模型 ${using}。完成后会自动收到通知，不要重复指派；可用 workbuddy_status 查看进度。`;
+          const perm = result.permissionMode && result.permissionMode !== 'default' ? `，权限 ${result.permissionMode}` : '';
+          return `已把任务交给 WorkBuddy：任务 ${result.id}，会话 ${result.session}，目录 ${result.workspace}，模型 ${using}${perm}。完成后会自动收到通知，不要重复指派；可用 workbuddy_status 查看进度。`;
         },
       },
       {
@@ -210,6 +241,36 @@ export class WorkbuddyWorld implements World {
           return `已切换 WorkBuddy 模型：${shown}。之后的 workbuddy_assign 都会用它，并已在配置里保存；单次任务仍可通过 workbuddy_assign 的 model 参数临时覆盖。`;
         },
       },
+      {
+        name: 'workbuddy_permissions',
+        description: 'List the WorkBuddy permission modes the bridge can use and show which one is currently selected. Includes bypassPermissions ("full access"), which skips permission prompts. Call it before workbuddy_set_permission if unsure of the mode id.',
+        tags: ['speak'],
+        parameters: { type: 'object', properties: {}, required: [] },
+        handler: async () => formatPermissions(this.cfg.permissionMode),
+      },
+      {
+        name: 'workbuddy_set_permission',
+        description: "Switch the WorkBuddy permission mode used for future tasks. Pass a mode id from workbuddy_permissions (e.g. bypassPermissions for full access), or 'default' to restore normal permissions. The choice persists across restarts; a single workbuddy_assign can still override it. Use bypassPermissions only when the user explicitly wants full access, and only for tasks inside the allowed workspace.",
+        tags: ['speak'],
+        parameters: {
+          type: 'object',
+          properties: {
+            mode: { type: 'string', description: "A mode id such as acceptEdits or bypassPermissions, or 'default' to restore normal permissions." },
+          },
+          required: ['mode'],
+        },
+        handler: async (args) => {
+          const choice = resolvePermissionInput(args.mode);
+          if (!choice.ok) return `切换失败：${choice.reason}`;
+          if (!isValidPermission(choice.mode)) return `切换失败：未知权限模式 ${JSON.stringify(args.mode)}；先调用 workbuddy_permissions 查看可选模式。`;
+          this.choosePermission(choice.mode);
+          const shown = permissionLabel(choice.mode);
+          const extra = choice.mode === 'bypassPermissions'
+            ? ' 注意：完全访问会跳过权限确认，任务将能自由读写文件与执行命令。'
+            : '';
+          return `已切换 WorkBuddy 权限模式：${shown}。之后的 workbuddy_assign 都会用它，并已在配置里保存；单次任务仍可通过 workbuddy_assign 的 permissionMode 参数临时覆盖。${extra}`;
+        },
+      },
     ];
   }
 
@@ -220,6 +281,7 @@ export class WorkbuddyWorld implements World {
       'workbuddy.hook': state?.installed ? 'online' : 'offline',
       'workbuddy.active': String(this.registry.active()),
       'workbuddy.model': this.cfg.model || 'default',
+      'workbuddy.permission': this.cfg.permissionMode && this.cfg.permissionMode !== 'default' ? this.cfg.permissionMode : 'default',
     };
   }
 
@@ -233,6 +295,7 @@ export class WorkbuddyWorld implements World {
         { label: 'CLI login', state: this.login.state().authenticated ? 'online' : 'offline', hint: this.login.state().authenticated ? 'CLI 已登录' : '需要登录 CLI' },
         { label: 'Tasks', state: this.registry.active() > 0 ? 'loading' : 'online', hint: `${this.registry.active()} running` },
         { label: 'Model', state: 'online', hint: this.cfg.model || 'WorkBuddy 默认模型' },
+        { label: 'Permission', state: this.cfg.permissionMode === 'bypassPermissions' ? 'loading' : 'online', hint: permissionLabel(this.cfg.permissionMode) },
       ],
       panels: [{ id: 'workbuddy', title: t.hook, getMethods: ['state'] }],
       config: workbuddyConfigGroups(),
@@ -246,6 +309,7 @@ export class WorkbuddyWorld implements World {
           { name: 'workbuddy.hook', description: 'WorkBuddy hook 是否已安装。' },
           { name: 'workbuddy.active', description: '当前排队或运行的任务数。' },
           { name: 'workbuddy.model', description: '当前 WorkBuddy 模型 ID，default 表示使用 CLI 默认模型。' },
+          { name: 'workbuddy.permission', description: '当前权限模式；bypassPermissions 表示完全访问（用 -y 跳过确认）。' },
         ],
       }],
       invoke: async (panel, method, args) => {
@@ -279,6 +343,13 @@ export class WorkbuddyWorld implements World {
           if (!choice.ok) throw new Error(choice.reason);
           if (!choice.known && choice.model) throw new Error(`模型 ${choice.model} 不在当前可用列表里`);
           this.chooseModel(choice.model);
+          return this.state();
+        }
+        if (method === 'setPermission') {
+          const choice = resolvePermissionInput(args?.[0]);
+          if (!choice.ok) throw new Error(choice.reason);
+          if (!isValidPermission(choice.mode)) throw new Error(`未知权限模式 ${JSON.stringify(args?.[0])}`);
+          this.choosePermission(choice.mode);
           return this.state();
         }
         if (method === 'cancel') {
@@ -320,6 +391,8 @@ export class WorkbuddyWorld implements World {
       active: this.registry.active(),
       model: this.cfg.model,
       models: KNOWN_MODELS.map((model) => model.id),
+      permissionMode: this.cfg.permissionMode,
+      permissions: PERMISSION_CHOICES.map((mode) => mode.id),
     };
   }
 

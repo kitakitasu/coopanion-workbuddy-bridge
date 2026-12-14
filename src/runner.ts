@@ -21,6 +21,7 @@ interface Job {
   text: string;
   workspace: string;
   model: string;
+  permissionMode: string;
   followup: boolean;
 }
 
@@ -54,22 +55,29 @@ export class TaskRunner {
     this.cfg.model = typeof model === 'string' ? model.trim() : '';
   }
 
+  /** Change the persistent permission mode for tasks queued from now on. */
+  setPermission(mode: string): void {
+    this.cfg.permissionMode = (mode || 'default') as typeof this.cfg.permissionMode;
+  }
+
   assign(
     task: string,
     workspace?: string,
     model?: string,
-  ): { ok: true; id: string; session: string; workspace: string; model: string } | { ok: false; reason: string } {
+    permissionMode?: string,
+  ): { ok: true; id: string; session: string; workspace: string; model: string; permissionMode: string } | { ok: false; reason: string } {
     const text = typeof task === 'string' ? task.trim() : '';
     if (!text) return { ok: false, reason: '任务内容为空。' };
     const place = resolveWorkspace(this.cfg, workspace);
     if (!place.ok) return { ok: false, reason: place.reason };
     const chosen = model !== undefined ? model.trim() : this.cfg.model;
+    const mode = permissionMode !== undefined && permissionMode !== '' ? permissionMode : this.cfg.permissionMode;
     const id = `${TASK_PREFIX}${randomBytes(8).toString('hex')}`;
     const sessionId = id;
-    this.options.registry.create(id, sessionId, text, place.path, chosen);
-    this.queue.push({ id, sessionId, text, workspace: place.path, model: chosen, followup: false });
+    this.options.registry.create(id, sessionId, text, place.path, chosen, mode);
+    this.queue.push({ id, sessionId, text, workspace: place.path, model: chosen, permissionMode: mode, followup: false });
     this.pump();
-    return { ok: true, id, session: sessionId, workspace: place.path, model: chosen };
+    return { ok: true, id, session: sessionId, workspace: place.path, model: chosen, permissionMode: mode };
   }
 
   status(taskId?: string): string {
@@ -88,7 +96,8 @@ export class TaskRunner {
     this.options.registry.patch(record.id, { status: 'queued', text: cap(`${record.text}\n[追加] ${body}`), finishedAt: undefined, error: undefined, reported: false });
     this.queue.push({
       id: record.id, sessionId: record.sessionId, text: body, workspace: record.workspace,
-      model: record.model ?? this.cfg.model, followup: true,
+      model: record.model ?? this.cfg.model,
+      permissionMode: record.permissionMode ?? this.cfg.permissionMode, followup: true,
     });
     this.pump();
     return `已把追加指示排入任务 ${record.id} 的会话 ${record.sessionId}。`;
@@ -169,7 +178,7 @@ export class TaskRunner {
       workspace: job.workspace,
       model: job.model || undefined,
       agent: this.cfg.agent,
-      permissionMode: this.cfg.permissionMode,
+      permissionMode: job.permissionMode,
       followup: job.followup,
     })];
     const child = spawn(cli.command, args, {

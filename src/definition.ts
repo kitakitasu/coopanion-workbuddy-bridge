@@ -14,7 +14,7 @@ const DESCRIBE: WorldDescribe = {
   tools: [
     {
       name: 'workbuddy_assign',
-      description: 'Assign one concrete task to a WorkBuddy agent. WorkBuddy runs it headlessly in an allowed workspace; a completion or error event arrives later. Call it once per user request, then wait for that event instead of re-sending the task. Optional model applies to this task only.',
+      description: 'Assign one concrete task to a WorkBuddy agent. WorkBuddy runs it headlessly in an allowed workspace; a completion or error event arrives later. Call it once per user request, then wait for that event instead of re-sending the task. Optional model and permissionMode apply to this task only.',
       tags: ['speak'],
       parameters: {
         type: 'object',
@@ -22,6 +22,7 @@ const DESCRIBE: WorldDescribe = {
           task: { type: 'string', maxLength: 20_000 },
           workspace: { type: 'string' },
           model: { type: 'string', description: 'Optional model id for this task only.' },
+          permissionMode: { type: 'string', description: 'Optional permission mode for this task only, e.g. default or bypassPermissions.' },
         },
         required: ['task'],
       },
@@ -69,6 +70,24 @@ const DESCRIBE: WorldDescribe = {
         required: ['model'],
       },
       summary: { zh: '切换 WorkBuddy 任务使用的模型。', en: 'Switch the model used by WorkBuddy tasks.' },
+    },
+    {
+      name: 'workbuddy_permissions',
+      description: 'List available WorkBuddy permission modes and the current one, including bypassPermissions (full access). Call before workbuddy_set_permission when unsure of the mode id.',
+      tags: ['speak'],
+      parameters: { type: 'object', properties: {}, required: [] },
+      summary: { zh: '查看 WorkBuddy 权限模式与当前选择。', en: 'List available WorkBuddy permission modes and the current one.' },
+    },
+    {
+      name: 'workbuddy_set_permission',
+      description: "Switch the WorkBuddy permission mode for future tasks. Pass a mode id from workbuddy_permissions (e.g. bypassPermissions for full access), or 'default' to restore normal permissions. The choice is saved across restarts.",
+      tags: ['speak'],
+      parameters: {
+        type: 'object',
+        properties: { mode: { type: 'string', description: "Mode id or 'default'." } },
+        required: ['mode'],
+      },
+      summary: { zh: '切换 WorkBuddy 任务的权限模式。', en: 'Switch the permission mode used by WorkBuddy tasks.' },
     },
   ],
   events: [

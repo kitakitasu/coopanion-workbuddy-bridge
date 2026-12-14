@@ -6,7 +6,7 @@
 
 A Cortico `api 6` World extension for Coopanion: assign tasks to the WorkBuddy CLI and get the **actual final answer** back through WorkBuddy's native hooks.
 
-- 版本：`0.2.0`
+- 版本：`0.3.0`
 - 协议：AGPL-3.0-or-later
 - 类型：`world`（`cortico.kind: world`, `api: 6`）
 
@@ -16,6 +16,7 @@ A Cortico `api 6` World extension for Coopanion: assign tasks to the WorkBuddy C
 - **结论不丢**：正文优先取 `Stop` hook 的 `last_assistant_message`，为空时读 CLI session `.jsonl`，再兜底 `--output-format json` 的 `result`。
 - **会话可见**：任务结束会把 CLI 会话记录复制到 `~/.workbuddy/projects`，并登记到 `workbuddy.db`，可在 WorkBuddy 桌面端会话列表找到。
 - **模型自主切换**：桌宠可先 `workbuddy_models` 查询，再 `workbuddy_set_model` 长期切换；也可在单次 `workbuddy_assign` 里临时指定 `model`。
+- **权限自主切换**：桌宠可先 `workbuddy_permissions` 查询，再 `workbuddy_set_permission` 长期切换，包括 `bypassPermissions`（允许完全访问，用 `-y` 跳过确认）；也可在单次 `workbuddy_assign` 里临时指定 `permissionMode`。
 - **面板可视化**：WebUI 显示接收端、hook、CLI 登录、任务、当前模型，并可直接下拉换模型。
 - **本地安全边界**：loopback token 接收端、工作目录白名单、默认不跳过权限确认。
 
@@ -67,12 +68,14 @@ Coo 并不是扫描任意插件目录，而是从 `data/extensions/package.json`
 
 | 工具 | 作用 |
 | --- | --- |
-| `workbuddy_assign(task, workspace?, model?)` | 指派任务，立即返回任务 id；`model` 只对本次任务生效 |
+| `workbuddy_assign(task, workspace?, model?, permissionMode?)` | 指派任务，立即返回任务 id；`model` / `permissionMode` 只对本次任务生效 |
 | `workbuddy_status(taskId?)` | 查看排队 / 运行 / 完成 / 失败状态 |
-| `workbuddy_followup(taskId, text)` | 向同一会话追加指示，沿用原任务模型 |
+| `workbuddy_followup(taskId, text)` | 向同一会话追加指示，沿用原任务模型与权限 |
 | `workbuddy_cancel(taskId)` | 取消本地进程；已完成的文件改动不会回滚 |
 | `workbuddy_models()` | 查询本机 CLI 可用模型与当前选择 |
 | `workbuddy_set_model(model)` | 切换后续任务模型并持久化；传 `default` 恢复 CLI 默认 |
+| `workbuddy_permissions()` | 查询可选权限模式与当前模式（含 `bypassPermissions` 完全访问） |
+| `workbuddy_set_permission(mode)` | 切换后续任务权限并持久化；传 `default` 恢复普通权限 |
 
 任务 id 与 WorkBuddy `--session-id` 使用同一个 `wb_<hex>`，hook 回报里的 `session_id` 可以精确关联到任务。
 
@@ -83,6 +86,16 @@ workbuddy_models()
 workbuddy_set_model("glm-5.4")
 workbuddy_assign(task="整理本周待办", model="hy4flash")
 ```
+
+权限切换示例（仅在用户明确要求完全访问时使用）：
+
+```text
+workbuddy_permissions()
+workbuddy_set_permission("bypassPermissions")
+workbuddy_assign(task="在白名单目录里批量整理文件", permissionMode="acceptEdits")
+```
+
+`bypassPermissions` 会让无头 CLI 带上 `-y` 跳过权限确认，任务可自由读写文件与执行命令；请只在 `allowedWorkspaces` 白名单目录里使用。其他模式走 `--permission-mode`，`default` 不加任何参数。
 
 模型列表优先从 `workbuddy --help` 实时读取，失败时使用内置清单。支持常见 ID 与别名（如 `混元`、`glm5.4`、`default`）。
 
@@ -98,7 +111,7 @@ workbuddy_assign(task="整理本周待办", model="hy4flash")
 | `allowedWorkspaces` | 空 | 一行一个路径，桌宠只能在这些目录里执行任务 |
 | `maxParallel` | 2 | 并发任务数（1–8） |
 | `timeoutMs` | 600000 | 单任务超时（毫秒） |
-| `permissionMode` | `default` | 可选 `acceptEdits` / `dontAsk` / `plan` / `auto` |
+| `permissionMode` | `default` | 可选 `acceptEdits` / `dontAsk` / `plan` / `auto` / `bypassPermissions`（完全访问，用 `-y`）；可由桌宠修改并持久化 |
 | `model` | 空 | WorkBuddy 模型 ID；空表示 CLI 默认，可由桌宠修改并持久化 |
 | `agent` | 空 | 指定 WorkBuddy 主 agent |
 | `notifyLevel` | `results` | `results` / `errors` / `all` |

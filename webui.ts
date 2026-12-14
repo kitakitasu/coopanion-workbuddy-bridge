@@ -28,6 +28,8 @@ interface BridgeState {
   active: number;
   model?: string;
   models?: string[];
+  permissionMode?: string;
+  permissions?: string[];
 }
 
 const panel: WebUiPanel = {
@@ -38,10 +40,11 @@ const panel: WebUiPanel = {
     const facts = ui.h('div');
     const cliBox = ui.h('div');
     const modelBox = ui.h('div');
+    const permissionBox = ui.h('div');
     const actions = ui.rowbar();
     const msg = ui.h('div');
     const tasks = ui.h('div');
-    sheet.body.append(status, facts, cliBox, modelBox, actions, msg, tasks);
+    sheet.body.append(status, facts, cliBox, modelBox, permissionBox, actions, msg, tasks);
     ctx.root.appendChild(sheet.el);
 
     const asUi = ui as unknown as {
@@ -63,6 +66,7 @@ const panel: WebUiPanel = {
         ui.chip(state.cli?.authenticated ? 'CLI 已登录' : 'CLI 未登录', state.cli?.authenticated ? 'accent' : 'warn'),
         ui.chip(`运行中 ${state.active}`),
         ui.chip(`模型 ${state.model || '默认'}`, 'plain'),
+        ui.chip(`权限 ${state.permissionMode || 'default'}`, state.permissionMode === 'bypassPermissions' ? 'warn' : 'plain'),
       );
       while (facts.firstChild) facts.removeChild(facts.firstChild);
       facts.append(ui.kv([
@@ -117,6 +121,30 @@ const panel: WebUiPanel = {
         }).catch((error: unknown) => { msg.textContent = error instanceof Error ? error.message : String(error); });
       };
       modelBox.append(label, select);
+
+      while (permissionBox.firstChild) permissionBox.removeChild(permissionBox.firstChild);
+      const permLabel = ui.h('div');
+      permLabel.textContent = 'WorkBuddy 权限模式（桌宠也可用 workbuddy_set_permission 切换）';
+      const permSelect = document.createElement('select');
+      const modes = [...new Set(['default', ...(state.permissions ?? ['acceptEdits', 'dontAsk', 'plan', 'auto', 'bypassPermissions'])])];
+      for (const mode of modes) {
+        const option = document.createElement('option');
+        option.value = mode;
+        option.textContent = mode === 'bypassPermissions' ? 'bypassPermissions（允许完全访问）' : mode;
+        permSelect.appendChild(option);
+      }
+      permSelect.value = state.permissionMode && state.permissionMode !== 'default' ? state.permissionMode : 'default';
+      permSelect.onchange = () => {
+        const chosen = permSelect.value;
+        msg.textContent = '正在切换权限模式…';
+        ctx.invoke<BridgeState>('setPermission', [chosen]).then((next) => {
+          render(next);
+          msg.textContent = chosen === 'bypassPermissions'
+            ? '已切换到允许完全访问；任务将跳过权限确认。'
+            : `已切换到 ${chosen}。`;
+        }).catch((error: unknown) => { msg.textContent = error instanceof Error ? error.message : String(error); });
+      };
+      permissionBox.append(permLabel, permSelect);
 
       while (tasks.firstChild) tasks.removeChild(tasks.firstChild);
       const rows = state.tasks.map((task) => ({

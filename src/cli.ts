@@ -4,7 +4,7 @@ import { constants } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import type { PermissionMode, WorkbuddyConfigSection } from './config.ts';
+import type { WorkbuddyConfigSection } from './config.ts';
 import { resolveSection } from './config.ts';
 
 const run = promisify(execFile);
@@ -50,7 +50,8 @@ export interface TaskArgsOptions {
   workspace: string;
   model?: string;
   agent?: string;
-  permissionMode?: PermissionMode;
+  /** Validated mode id from config or a tool call; 'bypassPermissions' maps to -y. */
+  permissionMode?: string;
   followup?: boolean;
 }
 
@@ -184,7 +185,12 @@ export function buildTaskArgs(options: TaskArgsOptions): string[] {
   else args.push('--session-id', options.sessionId);
   if (options.model) args.push('--model', options.model);
   if (options.agent) args.push('--agent', options.agent);
-  if (options.permissionMode && options.permissionMode !== 'default') args.push('--permission-mode', options.permissionMode);
+  if (options.permissionMode === 'bypassPermissions') {
+    // In headless (-p) mode --permission-mode alone does not bypass prompts; -y does.
+    args.push('-y');
+  } else if (options.permissionMode && options.permissionMode !== 'default') {
+    args.push('--permission-mode', options.permissionMode);
+  }
   args.push(options.task);
   return args;
 }

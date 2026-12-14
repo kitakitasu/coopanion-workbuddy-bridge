@@ -15,7 +15,7 @@ export const TYPES = {
   error: `${BRIDGE_ID}.error`,
 } as const;
 
-export type PermissionMode = 'default' | 'acceptEdits' | 'dontAsk' | 'plan' | 'auto';
+export type PermissionMode = 'default' | 'acceptEdits' | 'dontAsk' | 'plan' | 'auto' | 'bypassPermissions';
 export type NotifyLevel = 'results' | 'errors' | 'all';
 
 export interface WorkbuddyConfigSection extends WorldSection {
@@ -32,7 +32,7 @@ export interface WorkbuddyConfigSection extends WorldSection {
   dedupeWindowMs?: number;
 }
 
-export const PERMISSION_MODES: PermissionMode[] = ['default', 'acceptEdits', 'dontAsk', 'plan', 'auto'];
+export const PERMISSION_MODES: PermissionMode[] = ['default', 'acceptEdits', 'dontAsk', 'plan', 'auto', 'bypassPermissions'];
 export const NOTIFY_LEVELS: NotifyLevel[] = ['results', 'errors', 'all'];
 
 export const DEFAULT_CONFIG: WorkbuddyConfigSection = {
@@ -113,7 +113,7 @@ export function workbuddyConfigGroups(): ConfigGroup[] {
         [`${CFG_PATH}.allowedWorkspaces`]: { type: 'string', title: '允许的工作目录', description: '一行一个路径；桌宠只能在这些目录里执行任务。' },
         [`${CFG_PATH}.maxParallel`]: { type: 'number', title: '并发任务数', description: '1–8，默认 2。', minimum: 1, maximum: 8, multipleOf: 1, 'x-hot': true },
         [`${CFG_PATH}.timeoutMs`]: { type: 'number', title: '单任务超时（毫秒）', description: '默认 600000，最小 30000。', minimum: 30_000, multipleOf: 1000 },
-        [`${CFG_PATH}.permissionMode`]: { type: 'string', title: '权限模式', description: '可选 default / acceptEdits / dontAsk / plan / auto；留空或非法值按 default 处理。' },
+        [`${CFG_PATH}.permissionMode`]: { type: 'string', title: '权限模式', description: '可选 default / acceptEdits / dontAsk / plan / auto / bypassPermissions（完全访问，用 -y 跳过确认）；留空或非法值按 default 处理。桌宠也可用 workbuddy_permissions / workbuddy_set_permission 切换。' },
         [`${CFG_PATH}.model`]: { type: 'string', title: '指定模型', description: '留空使用 WorkBuddy 默认模型；可由桌宠通过 workbuddy_models / workbuddy_set_model 修改。' },
         [`${CFG_PATH}.agent`]: { type: 'string', title: '指定 agent', description: '留空使用 WorkBuddy 默认主 agent。' },
         [`${CFG_PATH}.notifyLevel`]: { type: 'string', title: '通知级别', description: 'results=结果与错误；errors=只报错误；all=全部；留空或非法值按 results 处理。' },

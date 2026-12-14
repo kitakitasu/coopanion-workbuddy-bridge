@@ -20,6 +20,20 @@ describe('buildTaskArgs', () => {
     expect(args).toContain('--permission-mode');
     expect(args).not.toContain('--session-id');
   });
+
+  it('uses -y for full access and omits permission flags for default', () => {
+    const full = buildTaskArgs({
+      task: 'go', sessionId: 'wb_abc', workspace: 'C:/work', permissionMode: 'bypassPermissions',
+    });
+    expect(full).toContain('-y');
+    expect(full).not.toContain('--permission-mode');
+
+    const def = buildTaskArgs({
+      task: 'go', sessionId: 'wb_abc', workspace: 'C:/work', permissionMode: 'default',
+    });
+    expect(def).not.toContain('-y');
+    expect(def).not.toContain('--permission-mode');
+  });
 });
 
 describe('bridgeEnv', () => {

@@ -9,6 +9,8 @@ export interface TaskRecord {
   workspace: string;
   /** Model id chosen when the task was queued; '' means WorkBuddy's own default. */
   model?: string;
+  /** Permission mode chosen when the task was queued; '' means the CLI default. */
+  permissionMode?: string;
   status: TaskStatus;
   createdAt: number;
   startedAt?: number;
@@ -21,9 +23,9 @@ export interface TaskRecord {
 export class TaskRegistry {
   private readonly records = new Map<string, TaskRecord>();
 
-  create(id: string, sessionId: string, text: string, workspace: string, model?: string): TaskRecord {
+  create(id: string, sessionId: string, text: string, workspace: string, model?: string, permissionMode?: string): TaskRecord {
     const record: TaskRecord = {
-      id, sessionId, text: text.slice(0, TASK_MAX), workspace, model, status: 'queued', createdAt: Date.now(),
+      id, sessionId, text: text.slice(0, TASK_MAX), workspace, model, permissionMode, status: 'queued', createdAt: Date.now(),
     };
     this.records.set(id, record);
     this.prune();
@@ -70,6 +72,7 @@ export function formatTasks(records: TaskRecord[]): string {
   return records.map((record) => {
     const parts = [`- ${record.id}`, record.status, `会话 ${record.sessionId}`, `目录 ${record.workspace}`];
     if (record.model) parts.push(`模型 ${record.model}`);
+    if (record.permissionMode && record.permissionMode !== 'default') parts.push(`权限 ${record.permissionMode}`);
     if (record.summary) parts.push(`结论 ${record.summary.slice(0, 160)}`);
     if (record.error) parts.push(`错误 ${record.error.slice(0, 160)}`);
     return parts.join('  ');

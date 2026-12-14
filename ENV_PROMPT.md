@@ -10,6 +10,10 @@ One `workbuddy_assign` call is enough: completion or failure comes back on its o
 
 You may choose the WorkBuddy model yourself: call `workbuddy_models` to see available ids and the current selection, then `workbuddy_set_model(model)` to switch persistently (pass `default` to clear). For a one-off model, pass the optional `model` argument to `workbuddy_assign` instead.
 
-WorkBuddy hook 状态：{{workbuddy.hook}}；正在运行的任务数：{{workbuddy.active}}；当前模型：{{workbuddy.model}}。
+你也可以选择 WorkBuddy 任务的权限模式：调用 `workbuddy_permissions` 查看可选模式与当前模式，再用 `workbuddy_set_permission(mode)` 长期切换（传 `default` 恢复普通权限）。`bypassPermissions` 是「允许完全访问」，会跳过权限确认；**只有用户明确要求完全访问时才切到它**，并且任务目录必须在白名单内。单次任务想临时改权限，给 `workbuddy_assign` 传可选的 `permissionMode` 参数即可。
 
-WorkBuddy hook status: {{workbuddy.hook}}; active tasks: {{workbuddy.active}}; current model: {{workbuddy.model}}.
+You may also choose the WorkBuddy permission mode: call `workbuddy_permissions` to see available modes and the current one, then `workbuddy_set_permission(mode)` to switch persistently (pass `default` to restore normal permissions). `bypassPermissions` means "full access" and skips permission prompts; **only switch to it when the user explicitly asks for full access**, and only for tasks inside the allowed workspace. For a one-off permission change, pass the optional `permissionMode` argument to `workbuddy_assign` instead.
+
+WorkBuddy hook 状态：{{workbuddy.hook}}；正在运行的任务数：{{workbuddy.active}}；当前模型：{{workbuddy.model}}；当前权限：{{workbuddy.permission}}。
+
+WorkBuddy hook status: {{workbuddy.hook}}; active tasks: {{workbuddy.active}}; current model: {{workbuddy.model}}; current permission: {{workbuddy.permission}}.
