@@ -25,4 +25,17 @@ export {
   permissionLabel,
   resolvePermissionInput,
 } from './permissions.ts';
+export {
+  cleanTitle,
+  findSessionFile,
+  formatHistory,
+  formatSessions,
+  listSessions,
+  readHistory,
+  userMessageText,
+  DEFAULT_HISTORY_LIMIT,
+  DEFAULT_LIST_LIMIT,
+  MAX_HISTORY_LIMIT,
+  MAX_LIST_LIMIT,
+} from './sessionCatalog.ts';
 export { WORKBUDDY_BRIDGE as default } from './definition.ts';

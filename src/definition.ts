@@ -36,6 +36,36 @@ const DESCRIBE: WorldDescribe = {
       summary: { zh: '查看 WorkBuddy 任务状态。', en: 'Check WorkBuddy task status.' },
     },
     {
+      name: 'workbuddy_sessions',
+      description: 'List WorkBuddy sessions with id, readable name, workspace, status and update time (metadata only). Call this first to decide which session a task belongs to; read history only if the name is not enough.',
+      tags: ['speak'],
+      parameters: {
+        type: 'object',
+        properties: {
+          cwd: { type: 'string', description: 'Optional workspace path to narrow the list.' },
+          limit: { type: 'number', description: 'Max sessions (default 20, max 50).' },
+        },
+        required: [],
+      },
+      summary: { zh: '列出 WorkBuddy 会话的名称、ID 与目录。', en: 'List WorkBuddy sessions with names, ids and workspaces.' },
+    },
+    {
+      name: 'workbuddy_history',
+      description: 'Read a WorkBuddy session\'s conversation a few messages at a time. Default returns the 2 most recent messages; use fromStart=true to see the original request, or before=<index> to page earlier. Call workbuddy_sessions first to find the session id.',
+      tags: ['speak'],
+      parameters: {
+        type: 'object',
+        properties: {
+          sessionId: { type: 'string' },
+          limit: { type: 'number', description: 'Messages to return (default 2, max 20).' },
+          before: { type: 'number', description: 'Return messages before this index, paging toward earlier ones.' },
+          fromStart: { type: 'boolean', description: 'Read from the beginning instead of the end.' },
+        },
+        required: ['sessionId'],
+      },
+      summary: { zh: '按需读取某个 WorkBuddy 会话的对话历史。', en: 'Read a WorkBuddy session\'s history on demand.' },
+    },
+    {
       name: 'workbuddy_followup',
       description: 'Send a follow-up message into an existing WorkBuddy session by task id.',
       tags: ['speak'],

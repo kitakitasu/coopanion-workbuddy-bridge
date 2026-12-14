@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- 新增 `workbuddy_sessions` / `workbuddy_history`：桌宠可先看会话元数据（名称 / ID / 目录 / 状态），判断不清再按需读对话，避免一次性倒出全部历史。
+- 会话名称优先取真实首条用户消息（剥离 `<system-reminder>` / `<user_query>` 包装），不再显示脏的助手回复开头。
+- `workbuddy_history` 默认只返回最近 2 条，支持 `fromStart` 从开头读、`before` 游标往前翻。
+- 新增配置 `sessionScope`（默认 `allowed`，仅白名单目录内会话；`all` 为全部会话）并在面板显示；环境提示词加入渐进式会话选择决策链。
+
 ## 0.3.0
 
 - 新增 `workbuddy_permissions` / `workbuddy_set_permission`，桌宠可查询并自主切换 WorkBuddy 任务权限，选择写回 Coo 配置并跨重启保留。

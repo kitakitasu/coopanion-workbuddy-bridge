@@ -16,9 +16,11 @@ describe('CliLoginManager', () => {
       try {
         state = await manager.start();
       } catch (error) {
-        // This regression test needs the real WorkBuddy login endpoint. Skip when
-        // the sandbox/network blocks it rather than failing unrelated model tests.
-        if (error instanceof Error && /超时|timeout/i.test(error.message)) {
+        // This regression test needs a runnable WorkBuddy CLI and its real login
+        // endpoint. Skip when the sandbox/network blocks it, or when the machine's
+        // `codebuddy` is a shell shim that Node cannot execute, rather than failing
+        // unrelated tests.
+        if (error instanceof Error && /超时|timeout|登录服务进程已退出|SyntaxError|missing \)/i.test(error.message)) {
           ctx.skip();
           return;
         }

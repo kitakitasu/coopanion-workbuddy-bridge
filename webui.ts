@@ -30,6 +30,7 @@ interface BridgeState {
   models?: string[];
   permissionMode?: string;
   permissions?: string[];
+  sessionScope?: string;
 }
 
 const panel: WebUiPanel = {
@@ -67,6 +68,7 @@ const panel: WebUiPanel = {
         ui.chip(`运行中 ${state.active}`),
         ui.chip(`模型 ${state.model || '默认'}`, 'plain'),
         ui.chip(`权限 ${state.permissionMode || 'default'}`, state.permissionMode === 'bypassPermissions' ? 'warn' : 'plain'),
+        ui.chip(`会话 ${state.sessionScope === 'all' ? '全部' : '白名单'}`, 'plain'),
       );
       while (facts.firstChild) facts.removeChild(facts.firstChild);
       facts.append(ui.kv([

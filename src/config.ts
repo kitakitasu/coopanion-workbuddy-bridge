@@ -17,6 +17,7 @@ export const TYPES = {
 
 export type PermissionMode = 'default' | 'acceptEdits' | 'dontAsk' | 'plan' | 'auto' | 'bypassPermissions';
 export type NotifyLevel = 'results' | 'errors' | 'all';
+export type SessionScope = 'allowed' | 'all';
 
 export interface WorkbuddyConfigSection extends WorldSection {
   cliCommand?: string;
@@ -30,10 +31,12 @@ export interface WorkbuddyConfigSection extends WorldSection {
   agent?: string;
   notifyLevel?: NotifyLevel;
   dedupeWindowMs?: number;
+  sessionScope?: SessionScope;
 }
 
 export const PERMISSION_MODES: PermissionMode[] = ['default', 'acceptEdits', 'dontAsk', 'plan', 'auto', 'bypassPermissions'];
 export const NOTIFY_LEVELS: NotifyLevel[] = ['results', 'errors', 'all'];
+export const SESSION_SCOPES: SessionScope[] = ['allowed', 'all'];
 
 export const DEFAULT_CONFIG: WorkbuddyConfigSection = {
   cliCommand: 'workbuddy',
@@ -47,6 +50,7 @@ export const DEFAULT_CONFIG: WorkbuddyConfigSection = {
   agent: '',
   notifyLevel: 'results',
   dedupeWindowMs: 10_000,
+  sessionScope: 'allowed',
 };
 
 export function resolveSection(value: WorkbuddyConfigSection | undefined): Required<WorkbuddyConfigSection> {
@@ -66,6 +70,7 @@ export function resolveSection(value: WorkbuddyConfigSection | undefined): Requi
     agent: typeof cfg.agent === 'string' ? cfg.agent.trim() : '',
     notifyLevel: NOTIFY_LEVELS.includes(cfg.notifyLevel as NotifyLevel) ? cfg.notifyLevel as NotifyLevel : 'results',
     dedupeWindowMs: Number.isFinite(dedupe) && dedupe >= 0 ? dedupe : 10_000,
+    sessionScope: SESSION_SCOPES.includes(cfg.sessionScope as SessionScope) ? cfg.sessionScope as SessionScope : 'allowed',
   };
 }
 
@@ -118,6 +123,7 @@ export function workbuddyConfigGroups(): ConfigGroup[] {
         [`${CFG_PATH}.agent`]: { type: 'string', title: '指定 agent', description: '留空使用 WorkBuddy 默认主 agent。' },
         [`${CFG_PATH}.notifyLevel`]: { type: 'string', title: '通知级别', description: 'results=结果与错误；errors=只报错误；all=全部；留空或非法值按 results 处理。' },
         [`${CFG_PATH}.dedupeWindowMs`]: { type: 'number', title: '去重窗口（毫秒）', description: '同一会话同一摘要在该窗口内只播报一次。', minimum: 0, multipleOf: 1000 },
+        [`${CFG_PATH}.sessionScope`]: { type: 'string', title: '会话可见范围', description: 'allowed=桌宠只能看到白名单目录内的会话（默认，较安全）；all=可看到本机全部 WorkBuddy 会话。tab 可通过 workbuddy_sessions / workbuddy_history 查看列表与对话。' },
       },
     },
   }];
