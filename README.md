@@ -6,7 +6,7 @@
 
 A Cortico `api 6` World extension for Coopanion: assign tasks to the WorkBuddy CLI and get the **actual final answer** back through WorkBuddy's native hooks.
 
-- 版本：`0.5.0`
+- 版本：`0.5.1`
 - 协议：AGPL-3.0-or-later
 - 类型：`world`（`cortico.kind: world`, `api: 6`）
 
@@ -27,7 +27,7 @@ A Cortico `api 6` World extension for Coopanion: assign tasks to the WorkBuddy C
 1. **Coopanion**：需要支持 Cortico `api 6` World 扩展的版本。
 2. **WorkBuddy 桌面端**：已安装且至少登录过一次；插件会发现并使用其自带的 CLI / Node。
 3. **独立 Node.js 18+**：插件会自动查找；找不到时可在配置里填 `nodeBinary`。
-4. WorkBuddy CLI 可执行文件：`workbuddy` / `codebuddy` / `cbc` 任一，插件会自动发现。
+4. WorkBuddy CLI 可执行文件：`workbuddy` / `codebuddy` / `cbc` 任一，插件会自动发现。Windows 上用 npm 全局安装时，插件会识别 `codebuddy.cmd` / sh 启动器并解包出真正的 JS 入口用 node 执行，无需在 `cliCommand` 里手填 `.cmd` 路径。
 
 ## 安装
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1
+
+- 修复 Windows 上 CLI 发现的 SyntaxError：npm 全局安装同时生成无扩展名的 sh 壳（`codebuddy`，`#!/bin/sh`）与 `codebuddy.cmd`，旧的候选顺序会选中 sh 壳并交给 node 执行，报 `basedir=$(dirname ...)` 语法错误。
+- Windows 候选改为 `.cmd`/`.exe`/`.bat` 优先、无扩展名最后，并按候选名优先于目录遍历，确保 `.cmd` 一定胜过 sh 壳。
+- 解析到 npm 启动器（`.cmd`/sh 壳）时，读取其内容提取真正的 JS 入口（`node_modules/.../bin/codebuddy`）并由 node 执行；`.cmd` 不再被直接 spawn（Windows 上会 `spawn EINVAL`）。无从提取时 `.cmd` 退回 `cmd.exe /c`，sh 壳则跳过。
+- 用户无需手动改 `cliCommand`；填无扩展名 sh 壳路径也能自动解包。新增 Windows 启动器处理的回归测试。
+
 ## 0.5.0
 
 - 会话续接第二层：`workbuddy_followup` 现在既能按 taskId，也能按任意 `sessionId` 续接（包括人类在桌面端手动开的会话）；`taskId` 查不到时会自动当作 sessionId 处理。

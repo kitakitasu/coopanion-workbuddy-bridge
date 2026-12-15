@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
-import { access, readdir } from 'node:fs/promises';
+import { access, readFile, readdir } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { homedir } from 'node:os';
-import { delimiter, isAbsolute, join, resolve } from 'node:path';
+import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import type { WorkbuddyConfigSection } from './config.ts';
 import { resolveSection } from './config.ts';
@@ -67,6 +67,40 @@ async function exists(file: string): Promise<boolean> {
   try { await access(file, constants.F_OK); return true; } catch { return false; }
 }
 
+/**
+ * npm's extensionless Windows bin is a POSIX sh wrapper starting with `#!/bin/sh`
+ * and a `basedir=$(dirname ...)` line. Running it with node throws a SyntaxError.
+ * Detect it before we ever hand a file to node.
+ */
+async function isShellWrapper(file: string): Promise<boolean> {
+  try {
+    const head = (await readFile(file, 'utf8')).slice(0, 1024);
+    return /^#!\s*\/bin\/(?:ba)?sh\b/m.test(head) || /basedir=\$\(dirname/.test(head);
+  } catch { return false; }
+}
+
+/**
+ * npm installers write launchers that delegate to a real JS entry under
+ * `node_modules/<scope>/<pkg>/bin/<name>`:
+ *   - <name>       POSIX sh wrapper (`#!/bin/sh`, `basedir=$(dirname ...)`)
+ *   - <name>.cmd   Windows batch (`SET "_prog=..." ... "%_prog%" "%dp0%\node_modules\..." %*`)
+ * Node cannot spawn a .cmd directly (EINVAL) and must not run a sh wrapper as JS.
+ * Extract that inner entry so we can launch it with node, bypassing the launcher.
+ */
+async function resolveCliEntry(launcher: string): Promise<string | null> {
+  try {
+    const text = (await readFile(launcher, 'utf8')).slice(0, 4096);
+    // Match paths like node_modules/@tencent-ai/codebuddy-code/bin/codebuddy
+    // with either slash direction, optionally quoted.
+    const match = text.match(/node_modules[\\/](?:@[^\\/]+[\\/])?[^"'\s\\/]+[\\/](?:bin|dist|cli)[\\/][^"'\s\\/]+/i)
+      ?? text.match(/node_modules[\\/][^\r\n"']+/i);
+    if (!match) return null;
+    const rel = match[0].replace(/[\\/]+/g, '/');
+    const entry = resolve(dirname(launcher), rel);
+    return await exists(entry) ? entry : null;
+  } catch { return null; }
+}
+
 async function managedNodeDirs(): Promise<string[]> {
   const roots = [
     join(homedir(), '.workbuddy', 'binaries', 'node', 'versions'),
@@ -104,11 +138,24 @@ export async function resolveNode(cfg?: WorkbuddyConfigSection): Promise<NodeRes
   throw new Error('找不到可运行的独立 Node.js 18+。请在配置里填写 nodeBinary。');
 }
 
+/**
+ * Windows npm installs BOTH an extensionless POSIX sh wrapper (`codebuddy`, starting
+ * with `#!/bin/sh`) and a real `codebuddy.cmd`. Running the extensionless one through
+ * node throws a SyntaxError on `basedir=$(dirname ...)`. Try native executable
+ * suffixes first so the sh wrapper is never picked on Windows.
+ */
+function cliCandidates(name: string): string[] {
+  return process.platform === 'win32'
+    ? [`${name}.cmd`, `${name}.exe`, `${name}.bat`, name]
+    : [name];
+}
+
 async function findOnPath(name: string): Promise<string | null> {
-  const names = process.platform === 'win32' ? [name, `${name}.cmd`, `${name}.exe`] : [name];
-  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
-    if (!dir) continue;
-    for (const candidate of names) {
+  const dirs = (process.env.PATH ?? '').split(delimiter).filter(Boolean);
+  // Candidate outermost: a .cmd in a later PATH dir must beat an extensionless sh
+  // wrapper in an earlier dir, otherwise the broken wrapper is still returned.
+  for (const candidate of cliCandidates(name)) {
+    for (const dir of dirs) {
       const file = join(dir, candidate);
       if (await exists(file)) return file;
     }
@@ -166,9 +213,30 @@ export async function resolveWorkbuddy(cfg?: WorkbuddyConfigSection): Promise<Cl
     const found = isAbsolute(name) || name.includes('/') || name.includes('\\') ? (await exists(name) ? name : null) : await findOnPath(name);
     if (!found) continue;
     const bare = found.toLowerCase();
-    if (bare.endsWith('.exe') || bare.endsWith('.cmd') || bare.endsWith('.bat')) {
-      return { command: found, args: [], display: found };
+
+    // A native executable can be spawned directly with no wrapper.
+    if (bare.endsWith('.exe')) return { command: found, args: [], display: found };
+
+    // npm launchers (.cmd batch / extensionless sh wrapper) point at a real JS entry.
+    // Launch that entry with node instead of spawning the .cmd (EINVAL on Windows) or
+    // feeding the sh wrapper to node (SyntaxError).
+    const wrapped = bare.endsWith('.cmd') || bare.endsWith('.bat') || await isShellWrapper(found);
+    if (wrapped) {
+      const entry = await resolveCliEntry(found);
+      if (entry) {
+        const node = await resolveNode(cfg);
+        return { command: node.command, args: [entry], display: `${found} -> ${entry}` };
+      }
+      // A .cmd with no extractable entry can still be run through cmd.exe.
+      if (bare.endsWith('.cmd') || bare.endsWith('.bat')) {
+        const comspec = process.env.ComSpec || 'cmd.exe';
+        return { command: comspec, args: ['/d', '/s', '/c', `"${found}"`], display: found };
+      }
+      // A sh wrapper we cannot unwrap must not be handed to node.
+      continue;
     }
+
+    // Plain JS entry (no extension but real script): run via node as before.
     const node = await resolveNode(cfg);
     return { command: node.command, args: [found], display: found };
   }

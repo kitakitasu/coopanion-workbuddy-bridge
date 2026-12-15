@@ -1,6 +1,6 @@
 {
   "name": "cortico-world-workbuddy-bridge",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "type": "module",
   "description": "让 Coopanion 桌宠通过 WorkBuddy CLI 指派任务，并用 WorkBuddy 原生 hook 把结果送回桌宠。",
   "license": "AGPL-3.0-or-later",
